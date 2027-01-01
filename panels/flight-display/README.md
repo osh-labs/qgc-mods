@@ -17,6 +17,7 @@ The panel follows **Color Scheme** in QGC's settings: Outdoor is day, Indoor is 
 | Home marker (H) | Sits on the compass tape. It stays at the edge with an arrow when home is off to one side, and moves above the heading box when you point at home. |
 | LOW BATT | Appears when the flight controller reports low battery, or at 20% or less. |
 | TIME | Counts from arming. Shows `--` if the panel was loaded after the vehicle armed. |
+| VTX | Video transmitter temperature, from an EMAX Wyvern Link with [this script](../../wyvern/). Hidden until it first answers. |
 | LINK LOSS | MAVLink packets lost, as counted by QGC. |
 | GIMBAL | Pitch. Hidden when no gimbal is connected. |
 
@@ -26,7 +27,7 @@ When the window is narrow or the video window is large, status fields drop off f
 
 ## Adjusting it
 
-The settings at the top of `FlightDisplay.qml` are the climb scale, level band, low battery percentage, and whether to hide QGC's own values bar. Edit the file here, run the installer again, and restart QGC.
+The settings at the top of `FlightDisplay.qml` are the climb scale, level band, low battery percentage, video transmitter warning temperature and address, and whether to hide QGC's own values bar. Edit the file here, run the installer again, and restart QGC.
 
 ## Notes for maintainers
 

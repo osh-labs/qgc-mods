@@ -5,6 +5,7 @@ Changes to QGroundControl that work with the stock AppImage, with no custom buil
 | Mod | What it does |
 | --- | --- |
 | [Flight display](panels/flight-display/) | Fly View instrument panel that is readable in sunlight, with a night mode and a status bar |
+| [Wyvern Link temperature](wyvern/) | Optional: video transmitter temperature in the status bar |
 | Map scaling fix | Sharp map tiles on high-DPI screens, by starting QGC with `QT_ENABLE_HIGHDPI_SCALING=0` |
 
 Tested with QGroundControl **5.1.5**, Linux x86_64. Another version may break the panel, so repeat the checks below after any QGC update.

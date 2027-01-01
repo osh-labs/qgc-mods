@@ -22,6 +22,8 @@ Item {
     property real climbFullScale:        3.0    // m/s at which the climb arrow reaches full length
     property real levelBand:             0.15   // m/s, climb rates below this show as LEVEL
     property real lowBatteryPercent:     20     // battery cell turns red at or below this
+    property real   vtxHotTemp:          80     // degrees C, video transmitter cell turns red at or above this
+    property string vtxTempUrl:          "http://10.5.0.10:8077/cgi-bin/temp"   // see wyvern/, "" turns it off
     property bool hideStockTelemetryBar: true   // QGC's own values bar sits where the status bar goes
 
     // ---- Interface that QGC's FlyViewInstrumentPanel reads -------------------------------
@@ -138,6 +140,61 @@ Item {
         }
     }
 
+    // ---- Video transmitter temperature ---------------------------------------------------
+
+    // The Wyvern Link answers with {"soc": 46, "radio": 39} over the WFB-ng tunnel. The hotter one is
+    // shown. The cell appears after the first answer, then shows "--" when there is none for 5 seconds.
+    property bool _vtxSeen:    false
+    property real _vtxTemp:    NaN
+    property int  _vtxAge:     0
+    property var  _vtxRequest: null
+    property int  _vtxWaiting: 0
+    readonly property bool _vtxHot: _vtxTemp >= vtxHotTemp
+
+    function _vtxReading(text) {
+        try {
+            const data = JSON.parse(text)
+            const ok = [data.soc, data.radio].filter((t) => typeof t === "number" && t > -40 && t < 200)
+            return ok.length > 0 ? Math.max(...ok) : NaN
+        } catch (e) {
+            return NaN
+        }
+    }
+
+    function _vtxPoll() {
+        const request = new XMLHttpRequest()
+        _vtxRequest = request
+        _vtxWaiting = 0
+        request.onreadystatechange = function() {
+            if (request.readyState !== XMLHttpRequest.DONE || panel._vtxRequest !== request) return
+            panel._vtxRequest = null
+            const reading = request.status === 200 ? panel._vtxReading(request.responseText) : NaN
+            if (!isNaN(reading)) {
+                panel._vtxTemp = reading
+                panel._vtxAge  = 0
+                panel._vtxSeen = true
+            }
+        }
+        request.open("GET", vtxTempUrl)
+        request.send()
+    }
+
+    Timer {
+        interval: 1000; repeat: true; triggeredOnStart: true
+        running:  panel.vtxTempUrl !== ""
+        property bool pollNow: true
+        onTriggered: {
+            if (++panel._vtxAge > 5) panel._vtxTemp = NaN
+            if (panel._vtxRequest && ++panel._vtxWaiting >= 4) {
+                const stuck = panel._vtxRequest
+                panel._vtxRequest = null    // first, so its handler ignores the abort
+                stuck.abort()
+            }
+            if (pollNow && !panel._vtxRequest) panel._vtxPoll()
+            pollNow = !pollNow
+        }
+    }
+
     // Shortest signed angle from the nose to a bearing, -180 to 180.
     function _relative(bearing) {
         return ((bearing - _heading) % 360 + 540) % 360 - 180
@@ -186,7 +243,12 @@ Item {
     }
 
     Component.onCompleted:   { _applyStockBar(); _resetTimer() }
-    Component.onDestruction: if (_hiddenBar) _hiddenBar.visible = true
+    Component.onDestruction: {
+        if (_hiddenBar) _hiddenBar.visible = true
+        const pending = _vtxRequest
+        _vtxRequest = null
+        if (pending) pending.abort()
+    }
 
     // ---- Building blocks -----------------------------------------------------------------
 
@@ -535,6 +597,8 @@ Item {
                 { label: qsTr("THROTTLE"),  value: _text(v ? v.throttlePct : null, 0),       unit: "%" },
                 { label: qsTr("LINK LOSS"), value: v ? _num(v.mavlinkLossPercent, 0).toFixed(0) : "--", unit: "%" }
             ]
+            if (_vtxSeen)
+                list.splice(4, 0, { label: _vtxHot ? qsTr("VTX HOT") : qsTr("VTX"), value: isNaN(_vtxTemp) ? "--" : _vtxTemp.toFixed(0), unit: "\u00B0C", alert: _vtxHot })
             if (_gimbal) {
                 const pitch = _text(_gimbal.absolutePitch, 0)
                 list.push({ label: qsTr("GIMBAL"), value: pitch === "--" ? pitch : pitch + "\u00B0", unit: "" })
